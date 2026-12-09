@@ -1,0 +1,77 @@
+
+name: Student Management CI-CD-EC2
+
+on:
+  pull_request:
+    branches:
+      - main
+
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  # JOB 1: CI - Code Validation
+  validate:
+    name: Validate Website
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check HTML File
+        run: |
+          test -f index.html
+          echo "index.html found"
+
+      - name: Check CSS File
+        run: |
+          test -f css/style.css
+          echo "style.css found"
+
+      - name: Validation Successful
+        run: echo "Website validation successful"
+
+  # JOB 2: CD - Deploy to EC2
+  deploy:
+    name: Deploy Website to EC2
+
+    needs: validate
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    # Current runner's default labels
+    runs-on: [self-hosted, Linux, X64]
+
+    concurrency:
+      group: student-website-deployment
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Deploy Website
+        run: |
+          rsync -av --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='README.md' \
+            ./ /var/www/html/
+
+      - name: Verify Website Files
+        run: |
+          test -f /var/www/html/index.html
+          test -f /var/www/html/css/style.css
+
+      - name: Verify Nginx Website
+        run: |
+          curl -fsS http://localhost/ > /dev/null
+          echo "Website deployed successfully"
