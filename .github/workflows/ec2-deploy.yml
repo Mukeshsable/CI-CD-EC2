@@ -1,5 +1,5 @@
 
-name: Student Management CI-CD-EC2
+name: My level-1 CI-CD-ec2
 
 on:
   pull_request:
@@ -17,41 +17,44 @@ permissions:
 
 jobs:
 
-  # JOB 1: CI - Code Validation
+  # CI: Validate Portfolio Files
   validate:
-    name: Validate Website
+    name: Validate Portfolio
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Check HTML File
+      - name: Check Required Files
         run: |
           test -f index.html
-          echo "index.html found"
+          test -f style.css
+          echo "All required files found"
 
-      - name: Check CSS File
+      - name: Validate HTML Files
         run: |
-          test -f css/style.css
-          echo "style.css found"
+          for file in index.html about.html; do
+            grep -qi "<html" "$file"
+            grep -qi "</html>" "$file"
+            echo "$file validation successful"
+          done
 
       - name: Validation Successful
-        run: echo "Website validation successful"
+        run: echo "Portfolio CI successful"
 
-  # JOB 2: CD - Deploy to EC2
+  # CD: Deploy to EC2
   deploy:
-    name: Deploy Website to EC2
+    name: Deploy Portfolio to EC2
 
     needs: validate
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
-    # Current runner's default labels
     runs-on: [self-hosted, Linux, X64]
 
     concurrency:
-      group: student-website-deployment
+      group: portfolio-deployment
       cancel-in-progress: false
 
     steps:
@@ -66,12 +69,10 @@ jobs:
             --exclude='README.md' \
             ./ /var/www/html/
 
-      - name: Verify Website Files
+      - name: Verify Deployment
         run: |
           test -f /var/www/html/index.html
-          test -f /var/www/html/css/style.css
-
-      - name: Verify Nginx Website
-        run: |
+          test -f /var/www/html/style.css
           curl -fsS http://localhost/ > /dev/null
-          echo "Website deployed successfully"
+          echo "Portfolio deployed successfully"
+
