@@ -1,0 +1,73 @@
+
+
+name: My Portfolio CI-CD-ec2
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Portfolio
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Check Required Files
+        run: |
+          test -f index.html
+          test -f style.css
+          echo "Both files are available"
+
+      - name: Validate HTML
+        run: |
+          grep -qi "<html" index.html
+          grep -qi "</html>" index.html
+          grep -qi "<body" index.html
+          echo "HTML validation successful"
+
+      - name: Validate CSS
+        run: |
+          grep -q "body" style.css
+          grep -q "h1" style.css
+          grep -q "p" style.css
+          echo "CSS validation successful"
+
+  deploy:
+    name: Deploy to EC2
+    needs: validate
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    runs-on: [self-hosted, Linux, X64]
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy Website
+        run: |
+          sudo rsync -av \
+            index.html \
+            style.css \
+            /var/www/html/
+
+      - name: Verify Deployment
+        run: |
+          test -f /var/www/html/index.html
+          test -f /var/www/html/style.css
+          curl -fsS http://localhost/ > /dev/null
+          echo "Website deployed successfully"
+
