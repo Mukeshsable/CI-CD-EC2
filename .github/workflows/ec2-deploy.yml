@@ -1,12 +1,13 @@
 
-name: My level-1 CI-CD-ec2
+
+name: My Portfolio CI-CD-ec2
 
 on:
-  pull_request:
+  push:
     branches:
       - main
 
-  push:
+  pull_request:
     branches:
       - main
 
@@ -16,63 +17,57 @@ permissions:
   contents: read
 
 jobs:
-
-  # CI: Validate Portfolio Files
   validate:
     name: Validate Portfolio
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout Code
         uses: actions/checkout@v4
 
       - name: Check Required Files
         run: |
           test -f index.html
           test -f style.css
-          echo "All required files found"
+          echo "Both files are available"
 
-      - name: Validate HTML Files
+      - name: Validate HTML
         run: |
-          for file in index.html about.html; do
-            grep -qi "<html" "$file"
-            grep -qi "</html>" "$file"
-            echo "$file validation successful"
-          done
+          grep -qi "<html" index.html
+          grep -qi "</html>" index.html
+          grep -qi "<body" index.html
+          echo "HTML validation successful"
 
-      - name: Validation Successful
-        run: echo "Portfolio CI successful"
+      - name: Validate CSS
+        run: |
+          grep -q "body" style.css
+          grep -q "h1" style.css
+          grep -q "p" style.css
+          echo "CSS validation successful"
 
-  # CD: Deploy to EC2
   deploy:
-    name: Deploy Portfolio to EC2
-
+    name: Deploy to EC2
     needs: validate
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     runs-on: [self-hosted, Linux, X64]
 
-    concurrency:
-      group: portfolio-deployment
-      cancel-in-progress: false
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout Code
         uses: actions/checkout@v4
 
       - name: Deploy Website
         run: |
-          rsync -av --delete \
-            --exclude='.git/' \
-            --exclude='.github/' \
-            --exclude='README.md' \
-            ./ /var/www/html/
+          sudo rsync -av \
+            index.html \
+            style.css \
+            /var/www/html/
 
       - name: Verify Deployment
         run: |
           test -f /var/www/html/index.html
           test -f /var/www/html/style.css
           curl -fsS http://localhost/ > /dev/null
-          echo "Portfolio deployed successfully"
+          echo "Website deployed successfully"
 
